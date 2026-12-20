@@ -130,7 +130,14 @@ export default function PaperPage({ arg, go }: { arg: string; go: (id: string | 
           <canvas className="overlay" ref={canvasRef} />
           <div className="fps" ref={fpsRef} hidden={!showFps} />
         </div>
-        <Panel open={settings.panelOpen} onClear={() => stageRef.current?.clearMarks()} />
+        <Panel
+          open={settings.panelOpen}
+          paused={ui.paused}
+          auto={ui.auto}
+          stats={{ marked: 0, total: 0, counts: { pink: 0, cyan: 0, yellow: 0, orange: 0 } }}
+          onUndo={() => stageRef.current?.undoMarks(3)}
+          onClear={() => stageRef.current?.clearMarks()}
+        />
       </div>
     </div>
   );

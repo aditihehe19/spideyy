@@ -1,4 +1,4 @@
-import { MarkEngine } from '../marks/MarkEngine';
+import { MarkEngine, type MarkStats } from '../marks/MarkEngine';
 import { fnv1a } from '../marks/rand';
 import { Spider } from '../spider/Spider';
 import { getSettings } from '../settings';
@@ -8,6 +8,7 @@ export interface StageState { paused: boolean; auto: boolean }
 export interface StageOpts {
   viewport: HTMLElement; scroller: HTMLElement; page: HTMLElement; canvas: HTMLCanvasElement;
   paperId: string; title: string; onState: (s: StageState) => void;
+  onStats?: (s: MarkStats) => void;
   /** Fixed spider scale for fixed-layout documents (PDF, slides). Flowing documents read it from CSS. */
   lineHeight?: number;
   /** false for fixed-layout documents: the model-name mark must not reflow anything. */
@@ -27,6 +28,9 @@ export class Stage {
   // input
   private mx = 0; private my = 0; private mouseKnown = false; private mouseOver = false;
   private autoAnchor = { x: 0, y: 0 };
+  private zipTarget: { x: number; y: number; until: number } | null = null;
+  private webPing: { x: number; y: number; until: number } | null = null;
+  private lastStatsAt = 0;
   // fps
   private fpsEl: HTMLElement | null = null; private fpsAcc = 0; private fpsN = 0; private fpsMax = 0;
   private ro: ResizeObserver;
@@ -64,6 +68,7 @@ export class Stage {
     window.addEventListener('resize', onWin); this.cleanups.push(() => window.removeEventListener('resize', onWin));
     this.ro.observe(viewport); this.ro.observe(page);
     this.ready = true;
+    this.emitStats(true);
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -106,8 +111,27 @@ export class Stage {
     if (!this.ready || this.destroyed) return;
     this.engine.rebuild();
     this.auto.measure(this.o.page, this.lh);
+    this.emitStats(true);
   }
-  clearMarks() { if (this.ready) this.engine.clear(this.spider.x, this.spider.y); }
+  clearMarks() { if (this.ready) { this.engine.clear(this.spider.x, this.spider.y); this.emitStats(true); } }
+  undoMarks(count = 3) { if (this.ready) { this.engine.undo(count); this.emitStats(true); } }
+  paintWord(el: HTMLElement) { if (this.ready) { this.engine.paintElement(el, this.sim); this.emitStats(true); } }
+  thwipTo(clientX: number, clientY: number) {
+    if (!this.ready) return;
+    const x = clamp(clientX, this.vpLeft + 6, this.vpLeft + this.vw - 6) - this.vpLeft - this.pageLeft;
+    const y = clamp(clientY, this.vpTop + 6, this.vpTop + this.vh - 6) - this.vpTop + this.scrollTop - this.pageTop;
+    if (this.autoOn) this.setAuto(false);
+    this.paused = false;
+    this.zipTarget = { x, y, until: this.sim + 850 };
+    this.webPing = { x, y, until: this.sim + 360 };
+    this.emit();
+  }
+  private emitStats(force = false) {
+    if (!this.o.onStats || !this.ready) return;
+    if (!force && (!this.engine.dirtyStats || performance.now() - this.lastStatsAt < 180)) return;
+    this.lastStatsAt = performance.now();
+    this.o.onStats(this.engine.getStats());
+  }
   setFpsEl(el: HTMLElement | null) { this.fpsEl = el; this.fpsAcc = 0; this.fpsN = 0; this.fpsMax = 0; }
   private emit() { this.o.onState({ paused: this.paused, auto: this.autoOn }); }
 
@@ -137,8 +161,11 @@ export class Stage {
     // input
     let target: { x: number; y: number } | null = null;
     if (!this.paused) {
-      if (this.autoOn) target = this.auto.update(dt, st.speed, this.lh);
-      else if (this.mouseKnown && this.mouseOver) {
+      if (this.zipTarget && this.sim < this.zipTarget.until) {
+        target = { x: this.zipTarget.x, y: this.zipTarget.y };
+      } else if (this.autoOn) {
+        target = this.auto.update(dt, st.speed, this.lh);
+      } else if (this.mouseKnown && this.mouseOver) {
         const cx = clamp(this.mx, this.vpLeft + 6, this.vpLeft + this.vw - 6);
         const cy = clamp(this.my, this.vpTop + 6, this.vpTop + this.vh - 6);
         target = { x: cx - this.vpLeft - this.pageLeft, y: cy - this.vpTop + this.scrollTop - this.pageTop };
@@ -148,7 +175,9 @@ export class Stage {
 
     // marks
     this.engine.density = st.density;
+    this.engine.markerMode = st.marker;
     this.engine.update(sp.x, sp.y, this.lh, this.sim, sp.speed);
+    this.emitStats();
 
     // scrolling
     const sy = sp.y + this.pageTop - this.scrollTop;
@@ -172,6 +201,19 @@ export class Stage {
     const c = this.ctx;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.clearRect(0, 0, this.vw, this.vh);
+    if (this.webPing && this.sim < this.webPing.until) {
+      const alpha = (this.webPing.until - this.sim) / 360;
+      const oy = this.pageTop - this.scrollTop;
+      c.save();
+      c.strokeStyle = `rgba(194, 31, 29, ${alpha * 0.85})`;
+      c.lineWidth = 2;
+      c.setLineDash([6, 4]);
+      c.beginPath();
+      c.moveTo(this.pageLeft + sp.x, oy + sp.y);
+      c.lineTo(this.pageLeft + this.webPing.x, oy + this.webPing.y);
+      c.stroke();
+      c.restore();
+    }
     sp.draw(c, this.pageLeft, this.pageTop - this.scrollTop, this.scrollTop - this.pageTop);
   };
 
