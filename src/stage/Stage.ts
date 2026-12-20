@@ -1,0 +1,186 @@
+import { MarkEngine } from '../marks/MarkEngine';
+import { fnv1a } from '../marks/rand';
+import { Spider } from '../spider/Spider';
+import { getSettings } from '../settings';
+import { AutoCrawl } from './AutoCrawl';
+
+export interface StageState { paused: boolean; auto: boolean }
+export interface StageOpts {
+  viewport: HTMLElement; scroller: HTMLElement; page: HTMLElement; canvas: HTMLCanvasElement;
+  paperId: string; title: string; onState: (s: StageState) => void;
+  /** Fixed spider scale for fixed-layout documents (PDF, slides). Flowing documents read it from CSS. */
+  lineHeight?: number;
+  /** false for fixed-layout documents: the model-name mark must not reflow anything. */
+  reflow?: boolean;
+}
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+export class Stage {
+  private spider!: Spider; private engine!: MarkEngine; private auto: AutoCrawl;
+  private ctx: CanvasRenderingContext2D;
+  private raf = 0; private last = 0; private sim = 0; private destroyed = false; private ready = false;
+  private paused = false; private autoOn = false; private timescale = 1;
+  // layout cache (measured only on resize, never per frame)
+  private vpLeft = 0; private vpTop = 0; private vw = 0; private vh = 0; private dpr = 1;
+  private pageLeft = 0; private pageTop = 0; private pageW = 0; private lh = 29; private maxScroll = 0;
+  private scrollTop = 0; private scrollF = 0; private camVel = 0; private lastWheel = -1e9;
+  // input
+  private mx = 0; private my = 0; private mouseKnown = false; private mouseOver = false;
+  private autoAnchor = { x: 0, y: 0 };
+  // fps
+  private fpsEl: HTMLElement | null = null; private fpsAcc = 0; private fpsN = 0; private fpsMax = 0;
+  private ro: ResizeObserver;
+  private cleanups: (() => void)[] = [];
+
+  constructor(private o: StageOpts) {
+    this.ctx = o.canvas.getContext('2d')!;
+    this.auto = new AutoCrawl(fnv1a(o.paperId));
+    const ts = Number(new URLSearchParams(location.search).get('timescale'));
+    if (ts > 0 && isFinite(ts)) this.timescale = ts;
+    this.ro = new ResizeObserver(() => this.measureLayout());
+    void this.init();
+  }
+
+  private async init() {
+    try { await document.fonts.ready; } catch { /* ignore */ }
+    if (this.destroyed) return;
+    const { viewport, scroller, page } = this.o;
+    this.measureLayout(true);
+    this.engine = new MarkEngine(page, this.o.paperId, this.o.title, { reflow: this.o.reflow ?? true });
+    this.spider = new Spider(this.lh, fnv1a(this.o.paperId), this.pageW / 2, this.scrollTop + 0.38 * this.vh - this.pageTop);
+    this.auto.measure(page, this.lh);
+    const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement, t: K, f: (e: HTMLElementEventMap[K]) => void) => {
+      el.addEventListener(t, f as EventListener, { passive: true }); this.cleanups.push(() => el.removeEventListener(t, f as EventListener));
+    };
+    on(viewport, 'mousemove', (e) => {
+      this.mx = e.clientX; this.my = e.clientY; this.mouseKnown = true; this.mouseOver = true;
+      if (this.autoOn && Math.hypot(e.clientX - this.autoAnchor.x, e.clientY - this.autoAnchor.y) > 2) this.setAuto(false);
+    });
+    on(viewport, 'mouseenter', () => { this.mouseOver = true; });
+    on(viewport, 'mouseleave', () => { this.mouseOver = false; });
+    on(scroller, 'wheel', () => { this.lastWheel = performance.now(); });
+    on(scroller, 'scroll', () => { this.scrollTop = this.scrollF = scroller.scrollTop; });
+    const onWin = () => this.measureLayout();
+    window.addEventListener('resize', onWin); this.cleanups.push(() => window.removeEventListener('resize', onWin));
+    this.ro.observe(viewport); this.ro.observe(page);
+    this.ready = true;
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  // ----- layout (measured only on resize / reflow) -----
+  private measureLayout(first = false) {
+    const { viewport, scroller, page, canvas } = this.o;
+    const vr = viewport.getBoundingClientRect();
+    this.vpLeft = vr.left; this.vpTop = vr.top; this.vw = vr.width; this.vh = vr.height;
+    this.dpr = window.devicePixelRatio || 1;
+    const w = Math.round(this.vw * this.dpr), h = Math.round(this.vh * this.dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    this.scrollTop = this.scrollF = scroller.scrollTop;
+    this.maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const pr = page.getBoundingClientRect();
+    this.pageLeft = pr.left - vr.left; this.pageTop = pr.top - vr.top + this.scrollTop;
+    const lh = this.o.lineHeight ?? parseFloat(getComputedStyle(page).lineHeight);
+    const newLh = isFinite(lh) ? lh : 29;
+    const widthChanged = Math.abs(page.offsetWidth - this.pageW) > 0.5;
+    this.pageW = page.offsetWidth;
+    if (!first && this.ready) {
+      if (newLh !== this.lh) this.spider.setLh(newLh);
+      if (widthChanged) this.engine.measure();
+      this.auto.measure(page, newLh);
+    }
+    this.lh = newLh;
+  }
+
+  // ----- public controls -----
+  togglePause() { this.paused = !this.paused; this.emit(); }
+  toggleAuto() { this.setAuto(!this.autoOn); }
+  private setAuto(v: boolean) {
+    if (v === this.autoOn || !this.ready) return;
+    this.autoOn = v;
+    if (v) { this.autoAnchor = { x: this.mx, y: this.my }; this.auto.begin(this.spider.x, this.spider.y); this.paused = false; }
+    this.camVel = 0;
+    this.emit();
+  }
+  /** New words were added to the DOM (lazy pages): index them and re-plan the auto crawl. */
+  refresh() {
+    if (!this.ready || this.destroyed) return;
+    this.engine.rebuild();
+    this.auto.measure(this.o.page, this.lh);
+  }
+  clearMarks() { if (this.ready) this.engine.clear(this.spider.x, this.spider.y); }
+  setFpsEl(el: HTMLElement | null) { this.fpsEl = el; this.fpsAcc = 0; this.fpsN = 0; this.fpsMax = 0; }
+  private emit() { this.o.onState({ paused: this.paused, auto: this.autoOn }); }
+
+  destroy() {
+    this.destroyed = true; cancelAnimationFrame(this.raf); this.ro.disconnect();
+    this.cleanups.forEach((f) => f());
+  }
+
+  private setScroll(v: number) {
+    const q = Math.round(clamp(v, 0, this.maxScroll) * this.dpr) / this.dpr;
+    this.scrollF = clamp(v, 0, this.maxScroll);
+    if (q !== this.scrollTop) { this.scrollTop = q; this.o.scroller.scrollTop = q; }
+  }
+
+  // ----- frame: input -> spider -> marks -> scrolling -> draw -----
+  private frame = (ts: number) => {
+    if (this.destroyed) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const raw = this.last ? (ts - this.last) / 1000 : 1 / 60;
+    this.last = ts;
+    this.trackFps(raw);
+    const dt = Math.min(raw, 0.05) * this.timescale;
+    this.sim += dt * 1000;
+    const st = getSettings();
+    const sp = this.spider;
+
+    // input
+    let target: { x: number; y: number } | null = null;
+    if (!this.paused) {
+      if (this.autoOn) target = this.auto.update(dt, st.speed, this.lh);
+      else if (this.mouseKnown && this.mouseOver) {
+        const cx = clamp(this.mx, this.vpLeft + 6, this.vpLeft + this.vw - 6);
+        const cy = clamp(this.my, this.vpTop + 6, this.vpTop + this.vh - 6);
+        target = { x: cx - this.vpLeft - this.pageLeft, y: cy - this.vpTop + this.scrollTop - this.pageTop };
+      }
+    }
+    sp.update(dt, target, st.speed);
+
+    // marks
+    this.engine.density = st.density;
+    this.engine.update(sp.x, sp.y, this.lh, this.sim, sp.speed);
+
+    // scrolling
+    const sy = sp.y + this.pageTop - this.scrollTop;
+    if (this.autoOn) {
+      const err = sy / this.vh - 0.45, dead = 0.1;
+      let want = 0;
+      if (Math.abs(err) > dead) want = clamp(Math.sign(err) * (Math.abs(err) - dead) * this.vh * 3, -420, 420);
+      this.camVel += (want - this.camVel) * (1 - Math.exp(-dt / 0.25));
+      if (Math.abs(this.camVel) > 0.05) this.setScroll(this.scrollF + this.camVel * dt);
+    } else if (performance.now() - this.lastWheel > 450) {
+      const zone = 0.15 * this.vh;
+      const up = sp.vy < -5 || (target !== null && target.y < sp.y - 3);
+      const down = sp.vy > 5 || (target !== null && target.y > sp.y + 3);
+      let rate = 0;
+      if (sy < zone && up) rate = -600 * Math.pow(clamp((zone - sy) / zone, 0, 1), 1.5);
+      else if (sy > this.vh - zone && down) rate = 600 * Math.pow(clamp((sy - (this.vh - zone)) / zone, 0, 1), 1.5);
+      if (rate) this.setScroll(this.scrollF + rate * dt);
+    }
+
+    // draw
+    const c = this.ctx;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.clearRect(0, 0, this.vw, this.vh);
+    sp.draw(c, this.pageLeft, this.pageTop - this.scrollTop, this.scrollTop - this.pageTop);
+  };
+
+  private trackFps(raw: number) {
+    if (!this.fpsEl) return;
+    this.fpsAcc += raw; this.fpsN++; this.fpsMax = Math.max(this.fpsMax, raw);
+    if (this.fpsAcc >= 0.5) {
+      this.fpsEl.textContent = `${Math.round(this.fpsN / this.fpsAcc)} fps · ${((this.fpsAcc / this.fpsN) * 1000).toFixed(1)} ms (max ${(this.fpsMax * 1000).toFixed(0)})`;
+      this.fpsAcc = 0; this.fpsN = 0; this.fpsMax = 0;
+    }
+  }
+}
