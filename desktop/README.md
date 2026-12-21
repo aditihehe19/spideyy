@@ -4,12 +4,13 @@ A lightweight, **zero-dependency** floating desktop spider that crawls transpare
 
 ## Launch
 
-Double-click **`Start Spidey Roamer.bat`** in `k:\spidey\desktop\`.
+Double-click **`Start Spidey Roamer.bat`** in this `desktop` folder (it works from wherever you put the project).
 
 Or from a terminal:
 
 ```powershell
-python k:\spidey\desktop\spidey_roamer.py
+cd desktop
+python spidey_roamer.py
 ```
 
 ## Floating Dock Controls

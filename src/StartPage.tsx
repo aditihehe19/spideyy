@@ -2,7 +2,7 @@ import { useRef, useState, useSyncExternalStore } from 'react';
 import { parseArxivId } from '../shared/arxiv';
 import type { Source } from './load';
 import { getSettings, subscribeSettings, updateSettings, type ThemeMode } from './settings';
-import { hasChromeExtension, sendSpideyToLastTab } from './ExtractModal';
+import { hasChromeExtension, takeSpiderToTab } from './ExtractModal';
 
 const THEMES: { id: ThemeMode; label: string }[] = [
   { id: 'blend', label: 'Zine Blend' },
@@ -40,7 +40,7 @@ export default function StartPage({ open }: { open: (s: Source) => void }) {
   };
 
   const handleLaunchTab = async () => {
-    const res = await sendSpideyToLastTab();
+    const res = await takeSpiderToTab();
     setExtractMsg(res.message);
   };
 
@@ -230,10 +230,10 @@ export default function StartPage({ open }: { open: (s: Source) => void }) {
                     <span>Chrome Tab</span>
                   </div>
                   <h3>Pop Out on Any Tab</h3>
-                  <p>Inject the original glossy-black spider + floating mini-dock right onto any webpage or online article—no upload needed.</p>
+                  <p>Put the glossy-black spider and a floating mini-dock right onto any webpage or online article. Click the toolbar icon on that page. No upload needed.</p>
                 </div>
                 <button type="button" className="z-btn on take-btn" onClick={handleLaunchTab}>
-                  {hasChromeExtension() ? 'Send to Last Tab →' : 'Launch Floating Spider →'}
+                  {hasChromeExtension() ? 'How it works →' : 'Launch Floating Spider →'}
                 </button>
               </div>
 

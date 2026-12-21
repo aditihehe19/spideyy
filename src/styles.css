@@ -857,8 +857,8 @@ math { font-family: 'LM Math', 'Latin Modern Math', 'STIX Two Math', math; }
 
 /* ---------- words and marks ---------- */
 .w { padding: 1px 3px; margin: 0 -3px; border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.page:not(.stack) .w { cursor: pointer; }
-.page:not(.stack) .w:hover { outline: 1.5px dashed rgba(194, 31, 29, 0.45); }
+.page .w { cursor: pointer; }
+.page .w:hover { outline: 1.5px dashed rgba(194, 31, 29, 0.45); }
 .w.popping { position: relative; isolation: isolate; background: none !important; box-shadow: none !important; color: var(--ink) !important; }
 .m-box { box-shadow: inset 0 0 0 1.75px rgba(23, 19, 17, 0.85); }
 .m-cyan { background: var(--cyan); color: #11100e; }
@@ -941,3 +941,29 @@ img.sl-box { object-fit: fill; }
 .sl-table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
 .sl-table td { border: 1px solid rgba(0, 0, 0, 0.18); padding: 0.5cqw 0.8cqw; vertical-align: top; }
 .slide .m-model { font-size: inherit; line-height: inherit; transform: scale(1.18); animation: modelflash 0.35s ease-out; background: linear-gradient(transparent 52%, #b5e7a0 52%); }
+
+
+/* ---------- accessibility ---------- */
+.check { display: flex; gap: 9px; align-items: flex-start; margin-top: 12px; font: 800 12px/1.3 var(--mono); cursor: pointer; }
+.check input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--crimson); flex: none; cursor: pointer; }
+.check em { display: block; font-style: normal; font-weight: 600; color: var(--dim); }
+
+/* Calm motion: switched on by the panel toggle (defaults to the OS "reduce motion" setting) */
+:root[data-calm="on"] *, :root[data-calm="on"] *::before, :root[data-calm="on"] *::after {
+  animation-duration: 0.001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-calm]) *, :root:not([data-calm]) *::before, :root:not([data-calm]) *::after {
+    animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important;
+  }
+}
+
+/* Colour-blind-safe marks: Okabe-Ito colours, and each colour also gets its own underline so colour is never the only cue */
+:root[data-a11y="on"] { --pink: #cc79a7; --cyan: #56b4e9; --zap: #f0e442; --orange: #e69f00; }
+:root[data-a11y="on"] .m-pink { text-decoration: underline wavy #11100e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+:root[data-a11y="on"] .m-cyan { text-decoration: underline solid #11100e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+:root[data-a11y="on"] .m-yellow { text-decoration: underline dotted #11100e; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+:root[data-a11y="on"] .m-orange { text-decoration: underline double #11100e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+:root[data-a11y="on"] .pdfpage .m-pink { background: rgba(204, 121, 167, 0.58); }
+:root[data-a11y="on"] .pdfpage .m-yellow { background: rgba(240, 228, 66, 0.65); }

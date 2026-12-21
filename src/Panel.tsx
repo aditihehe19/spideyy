@@ -99,6 +99,14 @@ export default function Panel({
             <span>Mark Density <em>{Math.round(s.density * 100)}%</em></span>
             <input type="range" min={0.1} max={0.9} step={0.01} value={s.density} style={fill(s.density, 0.1, 0.9)} onChange={(e) => updateSettings({ density: +e.target.value })} />
           </label>
+          <label className="check">
+            <input type="checkbox" checked={s.calm} onChange={(e) => updateSettings({ calm: e.target.checked })} />
+            <span>Calm motion <em>no pops or flashes</em></span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={s.accessible} onChange={(e) => updateSettings({ accessible: e.target.checked })} />
+            <span>Colour-blind-safe marks <em>safe colours + patterns</em></span>
+          </label>
         </div>
 
         <div className="action-row">

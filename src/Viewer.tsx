@@ -141,7 +141,7 @@ export default function Viewer({ source, open }: { source: Source; open: (s: Sou
     const vr = viewportRef.current.getBoundingClientRect();
     const word = t.closest('.w') as HTMLElement | null;
     let label = 'THWIP!';
-    if (word && loaded?.type === 'paper') {
+    if (word) {
       stageRef.current.paintWord(word);
       const m = getSettings().marker;
       label = m === 'mix' ? 'THWIP!' : m.toUpperCase() + '!';
@@ -214,7 +214,7 @@ export default function Viewer({ source, open }: { source: Source; open: (s: Sou
               <div className="reader-bar">
                 <div className="reader-tip">
                   <span className="badge-chip zap">TIP</span>
-                  <span>{flat ? 'Click anywhere to THWIP spider there' : 'Click paper to THWIP · Click any word to paint'}</span>
+                  <span>Click to THWIP · Click any word to paint</span>
                 </div>
                 <div className="reader-bar-group">
                   {!flat && FONTS.map((f) => (
