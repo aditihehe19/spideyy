@@ -7,6 +7,8 @@ import { Stage, type StageState } from './stage/Stage';
 import { getSettings, subscribeSettings, updateSettings, type DocFontMode, type ThemeMode } from './settings';
 import { loadSource, NeedAccess, type Loaded, type Source } from './load';
 import { LoadError } from './arxiv/fetch';
+import Toasts from './fun/Toasts';
+import { Konami } from './fun/konami';
 import { mountPdf } from './docs/pdf';
 import { mountPptx } from './docs/pptx';
 import type { DocController } from './docs/types';
@@ -110,6 +112,7 @@ export default function Viewer({ source, open }: { source: Source; open: (s: Sou
 
   useEffect(() => { stageRef.current?.setFpsEl(showFps ? fpsRef.current : null); }, [showFps, stageReady]);
 
+  const konami = useRef(new Konami());
   const togglePanel = useCallback(() => updateSettings({ panelOpen: !getSettings().panelOpen }), []);
 
   useEffect(() => {
@@ -118,12 +121,20 @@ export default function Viewer({ source, open }: { source: Source; open: (s: Sou
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
+      const secret = konami.current.feed(e.key);
+      if (secret === 'trigger') { stageRef.current?.startSwarm(); return; }
+      if (secret === 'consumed') return;
       if (e.key === ' ') { e.preventDefault(); stageRef.current?.togglePause(); }
       else if (k === 'a') stageRef.current?.toggleAuto();
       else if (k === 'c') setClean((v) => !v);
       else if (e.key === 'Escape') { setClean(false); setShowExtract(false); }
       else if (k === 'h') togglePanel();
       else if (k === 'f') setShowFps((v) => !v);
+      else if (k === 'b') updateSettings({ bugs: !getSettings().bugs });
+      else if (k === 'l') updateSettings({ lantern: !getSettings().lantern });
+      else if (k === 'w') updateSettings({ trail: !getSettings().trail });
+      else if (k === 'm') updateSettings({ sound: !getSettings().sound });
+      else if (k === 't') stageRef.current?.trick();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -139,6 +150,10 @@ export default function Viewer({ source, open }: { source: Source; open: (s: Sou
     const t = e.target as HTMLElement;
     if (t.closest('a, button, input')) return;
     const vr = viewportRef.current.getBoundingClientRect();
+    if (e.altKey) { // Alt+click: wrap the paragraph in silk (or free it)
+      const block = t.closest('[data-b]') as HTMLElement | null;
+      if (block) { stageRef.current.cocoon(block, e.clientX, e.clientY); return; }
+    }
     const word = t.closest('.w') as HTMLElement | null;
     let label = 'THWIP!';
     if (word) {
@@ -201,6 +216,7 @@ export default function Viewer({ source, open }: { source: Source; open: (s: Sou
   const flat = loaded && loaded.type !== 'paper';
   return (
     <div className={'app' + (clean ? ' clean' : '')}>
+      <Toasts />
       <svg className="deco-web deco-web-tl" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path d="M0,0 L120,0 M0,0 L108,46 M0,0 L84,84 M0,0 L46,108 M0,0 L0,120" />
         <path d="M26,0 Q22,18 0,26 M52,0 Q42,36 0,52 M80,0 Q66,54 0,80 M108,0 Q90,74 0,108" />
@@ -259,6 +275,7 @@ export default function Viewer({ source, open }: { source: Source; open: (s: Sou
           stats={stats}
           onUndo={() => stageRef.current?.undoMarks(3)}
           onClear={handleClear}
+          onTrick={() => stageRef.current?.trick()}
         />
       </div>
 

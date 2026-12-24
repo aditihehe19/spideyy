@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import SpiderPreview from './spider/SpiderPreview';
+import SpiderLab from './fun/SpiderLab';
 import type { MarkStats } from './marks/MarkEngine';
 import { getSettings, subscribeSettings, updateSettings, type MarkerMode } from './settings';
 
@@ -26,6 +27,7 @@ export default function Panel({
   stats,
   onUndo,
   onClear,
+  onTrick,
 }: {
   open: boolean;
   paused: boolean;
@@ -33,6 +35,7 @@ export default function Panel({
   stats: MarkStats;
   onUndo: () => void;
   onClear: () => void;
+  onTrick: () => void;
 }) {
   const s = useSyncExternalStore(subscribeSettings, getSettings);
   const fill = (v: number, a: number, b: number) => ({ '--p': `${((v - a) / (b - a)) * 100}%` }) as React.CSSProperties;
@@ -120,6 +123,8 @@ export default function Panel({
           </button>
         </div>
 
+        <SpiderLab onTrick={onTrick} />
+
         <div>
           <div className="keys-head">Shortcuts</div>
           <ul className="keys">
@@ -128,6 +133,12 @@ export default function Panel({
             <li><span>Clean mode (Esc exits)</span><kbd>C</kbd></li>
             <li><span>Hide or show panel</span><kbd>H</kbd></li>
             <li><span>Show frame rate</span><kbd>F</kbd></li>
+            <li><span>Bugs on or off</span><kbd>B</kbd></li>
+            <li><span>Lantern</span><kbd>L</kbd></li>
+            <li><span>Silk trail</span><kbd>W</kbd></li>
+            <li><span>Sound</span><kbd>M</kbd></li>
+            <li><span>Do a trick</span><kbd>T</kbd></li>
+            <li><span>Wrap or free a paragraph</span><kbd>Alt+click</kbd></li>
           </ul>
         </div>
       </div>

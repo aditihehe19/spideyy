@@ -30,6 +30,8 @@ export interface EngineOptions { reflow: boolean }
 export class MarkEngine {
   density = 0.48;
   markerMode: MarkerMode = 'mix';
+  /** fired whenever a word gets marked (by the spider or by a click) */
+  onMark: ((cls: string, source: 'spider' | 'paint') => void) | null = null;
   modelName: string | null = null;
   private seed: number;
   private spans: HTMLElement[] = [];
@@ -174,6 +176,7 @@ export class MarkEngine {
       this.pops.push({ el, pe, until: now + 130 });
     }
     this.dirtyStats = true;
+    this.onMark?.(cls, 'paint');
   }
 
   getStats(): MarkStats {
@@ -264,6 +267,7 @@ export class MarkEngine {
     if (idx >= 0) this.applied[idx] = p.cls;
     if (!this.history.includes(el)) this.history.push(el);
     this.dirtyStats = true;
+    this.onMark?.(p.cls, 'spider');
     if (p.cls === 'm-model') return this.opts.reflow && idx >= 0 ? this.reflowModel(idx) : void el.classList.add('m-model');
     el.classList.add(p.cls);
     if (p.pop) {

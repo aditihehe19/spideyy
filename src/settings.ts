@@ -1,3 +1,5 @@
+import { ACCESSORIES, SKINS, type AccessoryId, type SkinId } from './fun/skins';
+
 export type ThemeMode = 'blend' | 'decker' | 'widgets';
 export type DocFontMode = 'zine' | 'editorial' | 'mono';
 export type MarkerMode = 'mix' | 'pink' | 'cyan' | 'yellow' | 'orange';
@@ -13,6 +15,17 @@ export interface Settings {
   calm: boolean;
   /** Colour-blind-safe palette, and every marker colour also gets its own underline pattern. */
   accessible: boolean;
+  // ----- playground -----
+  skin: SkinId;
+  accessory: AccessoryId;
+  sound: boolean;
+  volume: number;
+  /** flies buzz around and the spider hunts them while the mouse is idle */
+  bugs: boolean;
+  /** the page goes dark and the spider carries a light */
+  lantern: boolean;
+  /** a faint silk trail follows the spider */
+  trail: boolean;
 }
 
 const KEY = 'paper-crawler:settings';
@@ -26,6 +39,13 @@ const DEFAULTS: Settings = {
   marker: 'mix',
   calm: false,
   accessible: false,
+  skin: 'classic',
+  accessory: 'none',
+  sound: true,
+  volume: 0.4,
+  bugs: false,
+  lantern: false,
+  trail: true,
 };
 
 const num = (v: unknown, a: number, b: number, d: number) =>
@@ -50,6 +70,13 @@ function read(): Settings {
       marker: pick(o.marker, MARKERS, DEFAULTS.marker),
       calm: bool(o.calm, prefersReducedMotion()),
       accessible: bool(o.accessible, false),
+      skin: pick(o.skin, SKINS.map((k) => k.id) as readonly SkinId[], 'classic'),
+      accessory: pick(o.accessory, ACCESSORIES.map((a) => a.id) as readonly AccessoryId[], 'none'),
+      sound: bool(o.sound, true),
+      volume: num(o.volume, 0, 1, 0.4),
+      bugs: bool(o.bugs, false),
+      lantern: bool(o.lantern, false),
+      trail: bool(o.trail, true),
     };
   } catch {
     return { ...DEFAULTS, calm: prefersReducedMotion() };
@@ -77,7 +104,7 @@ function applyDom(s: Settings) {
 function mirrorToExtension(s: Settings) {
   try {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      void chrome.storage.local.set({ spideySettings: { speed: s.speed, density: s.density, marker: s.marker } });
+      void chrome.storage.local.set({ spideySettings: { speed: s.speed, density: s.density, marker: s.marker, skin: s.skin, accessory: s.accessory } });
     }
   } catch {
     /* not running as an extension */

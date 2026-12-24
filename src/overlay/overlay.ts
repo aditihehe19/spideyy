@@ -5,6 +5,7 @@
 import { Spider } from '../spider/Spider';
 import { fnv1a, rand01 } from '../marks/rand';
 import { isMeaningful } from '../marks/words';
+import { ACCESSORIES, SKINS } from '../fun/skins';
 
 const ROOT_ID = '__spidey_overlay_root__';
 const STYLE_ID = '__spidey_highlight_style__';
@@ -24,7 +25,7 @@ type Marker = 'mix' | Color;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const hasExt = () => typeof chrome !== 'undefined' && !!chrome.runtime?.id;
 
-interface Saved { speed?: number; density?: number; marker?: string }
+interface Saved { speed?: number; density?: number; marker?: string; skin?: string; accessory?: string }
 async function readSaved(): Promise<Saved> {
   try {
     if (hasExt() && chrome.storage?.local) {
@@ -128,6 +129,10 @@ export async function toggleOverlay(): Promise<void> {
   const LH = 22;
   const spider = new Spider(LH, fnv1a(location.href), vw * 0.5, vh * 0.35);
   const seed = fnv1a(location.hostname + location.pathname);
+  // wear whatever skin and accessory is picked in the reader
+  const skin = SKINS.find((k) => k.id === saved.skin), acc = ACCESSORIES.find((a) => a.id === saved.accessory);
+  if (skin) spider.skin = skin.id;
+  if (acc) spider.accessory = acc.id;
 
   // ---------- marking ----------
   const SKIP = 'script,style,noscript,textarea,input,select,option,button,[contenteditable],svg,canvas,video';

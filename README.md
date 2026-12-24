@@ -30,7 +30,8 @@ page > *Send Spidey here*. For `file://` tabs turn on **Allow access to file URL
 
 ## Reader keys
 
-Space pause/resume · A auto crawl · C clean mode (Esc exits) · H side panel · F frame rate.
+Space pause/resume · A auto crawl · C clean mode (Esc exits) · H side panel · F frame rate ·
+B bugs · L lantern · W silk trail · M sound · T trick · Alt+click wrap a paragraph.
 Click anywhere to THWIP the spider there, and click any word to paint it with the selected marker.
 
 ## Floating spider (on web pages)
@@ -39,6 +40,26 @@ Marks words with the browser's CSS Highlight API, so the page's own HTML is neve
 speed and how many words get marked; it inherits your reader settings. **Alt+P** pauses and **Alt+X** removes the spider.
 Space, Escape and typing keep working normally on the site, and the page scrolls when the spider walks near its top or bottom edge.
 Needs Chrome 105 or newer.
+
+## Playground (the fun layer)
+
+Everything below is optional and lives in the reader's **Spider Lab** panel section.
+
+- **Personality.** Stand still and the spider grooms its front legs after 4 s, then curls up and sleeps (floating Zs) after 22 s.
+  Move the mouse and it jolts awake with a "!". **T** makes it spin and hop.
+- **Sound.** Synthesized with Web Audio (no audio files): footsteps, a marker squeak that climbs a musical scale as your combo grows, thwips,
+  chimes and a boom. On by default at 40% volume; **M** mutes. Browsers only allow sound after your first click or key press.
+- **Combos.** Marks within 1.4 s build a combo: NICE! (8), COMBO! (15), UNSTOPPABLE! (25), ARACHNO-MANIA! (40), with comic bursts and confetti made of tiny spiders.
+  **OBLITERATE** now shakes the screen.
+- **Bugs (B).** Flies buzz around and dodge the spider. Hold the mouse still and it hunts them; every catch is wrapped in silk.
+- **Lantern (L).** The page goes dark and the spider carries the light. **Silk trail (W)** draws a fading thread behind it.
+- **Cocoon.** Alt+click a paragraph to wrap it in silk (a spoiler cover), Alt+click again to free it.
+- **Levels, XP, streaks and 14 badges.** Marks, key results, flies, thwips and tricks earn XP. Levels unlock skins
+  (Widow, Jumpy, Neon, Golden, Ghost) and accessories (shades, bow tie, party hat, crown). Progress is stored in this browser only.
+  Add `?unlock=1` to the reader URL to preview every unlockable.
+- **Easter egg.** Try the Konami code.
+
+The floating spider on web pages wears the same skin and accessory (and has the same idle personality), but stays silent.
 
 ## Accessibility
 
@@ -69,5 +90,5 @@ A click-through spider for PowerPoint, Acrobat and other desktop apps. See `desk
     npm run icons      # regenerate the toolbar icons
 
 Layout: `src/docs/` (pdf, pptx, text readers), `src/arxiv/` (arXiv fetch + parser), `src/stage/` (animation loop, auto crawl),
-`src/spider/` (the spider), `src/marks/` (marking engine), `src/overlay/` (floating spider, built to `dist/overlay.js`
+`src/spider/` (the spider), `src/fun/` (sounds, XP and badges, skins, flies, effects, swarm), `src/marks/` (marking engine), `src/overlay/` (floating spider, built to `dist/overlay.js`
 from the same spider code), `public/` (manifest, background worker, icons), `tests/`.
